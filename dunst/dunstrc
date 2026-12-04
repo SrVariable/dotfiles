@@ -44,7 +44,7 @@
     close = ctrl+space
     close_all = ctrl+shift+space
     background = "#313338"
-    foreground = "#ffbbff"
+    foreground = "#f2ca51"
 
 [spotify]
      appname = Spotify
