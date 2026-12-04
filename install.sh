@@ -29,45 +29,122 @@ create_backup() {
 
 install_dotfiles() {
 	printf "Installing dotfiles...\n"
-	mkdir -p $HOME/.config/
-	mkdir -p $HOME/Pictures/Screenshots/
-	cp -r $config_files $HOME/.config
-	cp -r $home_files $HOME
+	mkdir -p "$HOME/.config/"
+	mkdir -p "$HOME/Pictures/Screenshots/"
+	cp "$PWD/assets/bg-chopper.png" $HOME/Pictures
+	cp -r $config_files "$HOME/.config"
+	cp -r $home_files "$HOME"
 	printf "Installed successfully!\n"
 }
 
 install_requirements() {
-	sudo apt update && sudo apt upgrade -y
-	sudo apt install -y curl dunst feh i3 i3blocks maim picom playerctl xclip xdotool rofi redshift caffeine fd-find ripgrep fzf unzip
+	printf "Updating packages and system...\n"
+	(sudo apt update -y && sudo apt upgrade -y) &> /dev/null
+	printf "Installing prerequisites...\n"
+	sudo apt install -y curl dunst feh i3 i3blocks maim picom playerctl xclip xdotool rofi redshift caffeine fd-find ripgrep fzf unzip &> /dev/null
 
 	# Install zoxide (https://github.com/ajeetdsouza/zoxide#installation)
-	curl -sSfL https://raw.githubusercontent.com/ajeetdsouza/zoxide/main/install.sh | sh
+	command -v zoxide &> /dev/null
+	if [ $? -ne 0 ]; then
+		printf "Installing Zoxide...\n"
+		(curl -sSfL https://raw.githubusercontent.com/ajeetdsouza/zoxide/main/install.sh | sh) &> /dev/null
+	else
+		printf "Zoxide is already installed, skipping...\n"
+	fi
 
-	# Install Zen Browser
 	local opt_dir="$HOME/opt"
 	mkdir -p "$opt_dir"
-
-	wget -P "$opt_dir" https://github.com/zen-browser/desktop/releases/latest/download/zen.linux-x86_64.tar.xz
-	tar -C "$opt_dir" -xvf "$opt_dir"/zen.linux-x86_64.tar.xz
-	rm "$opt_dir"/zen.linux-x86_64.tar.xz
-
 	local local_bin="$HOME/.local/bin"
 	mkdir -p "$local_bin"
-	ln -sf "$opt_dir"/zen/zen "$local_bin"
+
+	# Install Zen Browser
+	command -v zen &> /dev/null
+	if [ $? -ne 0 ]; then
+		printf "Installing Zen...\n"
+		cd "$opt_dir"
+		wget -q https://github.com/zen-browser/desktop/releases/latest/download/zen.linux-x86_64.tar.xz
+		tar -xvf zen.linux-x86_64.tar.xz > /dev/null
+		rm zen.linux-x86_64.tar.xz
+		cd - > /dev/null
+		ln -sf "$opt_dir/zen/zen" "$local_bin"
+	else
+		printf "Zen is already installed, skipping...\n"
+	fi
 
 	# Install IosevkaTerm Nerd Font
 	local font_dir="$HOME/.local/share/fonts/IosevkaTerm"
-	mkdir -p "$font_dir"
-	wget -P "$font_dir" https://github.com/ryanoasis/nerd-fonts/releases/latest/download/IosevkaTerm.zip
+	ls "$font_dir" &> /dev/null
+	if [ $? -ne 0 ]; then
+		printf "Installing IosevkaTerm Nerd Font\n"
+		mkdir -p "$font_dir"
+		cd "$font_dir"
+		wget -q https://github.com/ryanoasis/nerd-fonts/releases/latest/download/IosevkaTerm.zip
 
-	# Extract only the important fonts
-	unzip -od "$font_dir" "$font_dir"/IosevkaTerm.zip \
-		IosevkaTermNerdFontMono-Regular.ttf \
-		IosevkaTermNerdFontMono-Bold.ttf \
-		IosevkaTermNerdFontMono-Italic.ttf \
-		IosevkaTermNerdFontMono-BoldItalic.ttf
-	rm "$font_dir"/IosevkaTerm.zip
-	fc-cache -fv "$HOME/.local/share/fonts"
+		# Extract only the important fonts
+		unzip -o IosevkaTerm.zip \
+			IosevkaTermNerdFontMono-Regular.ttf \
+			IosevkaTermNerdFontMono-Bold.ttf \
+			IosevkaTermNerdFontMono-Italic.ttf \
+			IosevkaTermNerdFontMono-BoldItalic.ttf > /dev/null
+		rm IosevkaTerm.zip
+		fc-cache -f "$HOME/.local/share/fonts" > /dev/null
+		cd - > /dev/null
+	else
+		printf "IosevkaTerm Nerd Font is already installed, skipping...\n"
+	fi
+
+	# Install Tmux (https://github.com/tmux/tmux/wiki/Installing)
+	command -v tmux &> /dev/null
+	if [ $? -ne 0 ]; then
+		printf "Installing Tmux prerequisites...\n"
+		sudo apt install -y libevent-dev ncurses-dev build-essential bison pkg-config &> /dev/null
+		cd "$opt_dir"
+		printf "Installing Tmux...\n"
+		wget -q https://github.com/tmux/tmux/releases/latest/download/tmux-3.8.tar.gz
+		tar -zxf tmux-*.tar.gz > /dev/null
+		rm tmux-*.tar.gz
+		cd tmux-*/
+		./configure > /dev/null
+		(make && sudo make install) &> /dev/null
+		cd - > /dev/null
+	else
+		printf "Tmux is already installed, skipping..\n"
+	fi
+
+	# Install Alacritty (https://github.com/alacritty/alacritty/blob/master/INSTALL.md)
+	command -v alacritty &> /dev/null
+	if [ $? -ne 0 ]; then
+		printf "Installing Alacritty prerequisites...\n"
+		sudo apt install -y rustup &> /dev/null
+		# Rust isn't quiet even when saying so
+		rustup -q override set stable &> /dev/null
+		rustup -q update stable &> /dev/null
+		sudo apt install -y cmake g++ pkg-config libfontconfig1-dev libxcb-xfixes0-dev libxkbcommon-dev python3 &> /dev/null
+		printf "Installing Alacritty...\n"
+		git clone -q https://github.com/alacritty/alacritty.git "$opt_dir/alacritty"
+		cd "$opt_dir/alacritty"
+		cargo build -q --release --no-default-features --features=x11 > /dev/null
+		ln -sf "$PWD/target/release/alacritty" "$local_bin/alacritty"
+		cd - > /dev/null
+	else
+		printf "Alacritty is already installed, skipping..\n"
+	fi
+
+	# Install nvim (https://github.com/neovim/neovim/releases/latest)
+	command -v nvim &> /dev/null
+	if [ $? -ne 0 ]; then
+		printf "Installing Nvim...\n"
+		cd "$opt_dir"
+		wget -q https://github.com/neovim/neovim/releases/latest/download/nvim-linux-x86_64.tar.gz
+		tar xzvf nvim-linux-x86_64.tar.gz > /dev/null
+		rm -rf nvim-linux-x86_64.tar.gz
+		ln -sf "$PWD/nvim-linux-x86_64/bin/nvim" "$local_bin/nvim"
+		cd - > /dev/null
+	else
+		printf "Nvim is already installed, skipping..\n"
+	fi
+	
+	printf "Installation finished\n"
 }
 
 restore_from_backup() {
@@ -103,12 +180,11 @@ formatted_message() {
 	printf "%s\n" "$formatted_option$2"
 }
 
-# TODO(srvariable): Create install_requirements, and install_full
-# this way the setup will be way easier
 case $1 in
 	"" | "-b" | "--backup")
 		create_backup
 		install_dotfiles
+		install_requirements
 		;;
 	"-i" | "--install")
 		install_dotfiles
